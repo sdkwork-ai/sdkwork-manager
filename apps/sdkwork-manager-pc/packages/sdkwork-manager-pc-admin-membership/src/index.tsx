@@ -16,8 +16,12 @@ import type {
   AdminMembershipPackageMutation,
   AdminMembershipPlanItem,
   AdminMembershipPlanMutation,
+  AdminMembershipProgramItem,
+  AdminMembershipProgramMutation,
+  MembershipAudience,
   MembershipBackendListQuery,
   MembershipBackendPage,
+  MembershipProgramAudience,
   SdkworkMembershipBackendService,
 } from "@sdkwork/membership-service";
 import { getManagerMembershipBackendService } from "@sdkwork/manager-pc-admin-core";
@@ -39,7 +43,31 @@ import {
 import { resolveMembershipMessages } from "./i18n";
 
 type Messages = ReturnType<typeof resolveMembershipMessages>;
-type FieldDefinition = { key: string; label: string; type?: "number" | "text" };
+type FieldOption = { value: string; label: string };
+type FieldDefinition = {
+  key: string;
+  label: string;
+  type?: "number" | "select" | "text";
+  options?: ReadonlyArray<FieldOption>;
+  hint?: string;
+  defaultValue?: string;
+};
+/** Per-record presentation and payload rules for a catalog table (audience-dependent units, hidden required fields). */
+type CatalogFieldAdapter<T> = {
+  fieldsFor?: (record: T | undefined) => FieldDefinition[];
+  toDraft?: (record: T) => Record<string, string>;
+  toInput?: (
+    draft: Record<string, string>,
+    record: T | undefined,
+  ) => Record<string, string>;
+  formatCell?: (record: T, field: FieldDefinition) => string;
+};
+type CatalogFilter = {
+  label: string;
+  options: ReadonlyArray<FieldOption>;
+  value: string;
+  onChange: (value: string) => void;
+};
 type CatalogRecord = { id: string; status: string };
 
 function useMembershipPage<T>(
@@ -564,6 +592,8 @@ function CatalogCrudPage<T extends CatalogRecord>({
   update,
   messages,
   tableLabel,
+  adapter,
+  filter,
 }: {
   description: string;
   fields: FieldDefinition[];
@@ -574,6 +604,8 @@ function CatalogCrudPage<T extends CatalogRecord>({
   update: (id: string, input: Record<string, string>) => Promise<unknown>;
   messages: Messages;
   tableLabel: string;
+  adapter?: CatalogFieldAdapter<T>;
+  filter?: CatalogFilter;
 }) {
   const loader = useCallback(
     (query: MembershipBackendListQuery) => list(query),
@@ -581,7 +613,12 @@ function CatalogCrudPage<T extends CatalogRecord>({
   );
   const state = useMembershipPage(loader);
   const canManage = hasManagerPermission("commerce.memberships.manage");
+  const resolveFields = useCallback(
+    (record?: T) => adapter?.fieldsFor?.(record) ?? fields,
+    [adapter, fields],
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingRecord, setEditingRecord] = useState<T | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [disableTarget, setDisableTarget] = useState<T | null>(null);
   const [pending, setPending] = useState(false);
@@ -591,18 +628,42 @@ function CatalogCrudPage<T extends CatalogRecord>({
   } | null>(null);
   const begin = (item?: T) => {
     setEditingId(item?.id ?? "");
+    setEditingRecord(item ?? null);
+    if (item && adapter?.toDraft) {
+      setDraft(adapter.toDraft(item));
+      return;
+    }
     const record = item as unknown as Record<string, unknown> | undefined;
     setDraft(
       Object.fromEntries(
-        fields.map((field) => [field.key, String(record?.[field.key] ?? "")]),
+        resolveFields(item).map((field) => {
+          const value = record?.[field.key];
+          return [
+            field.key,
+            value === undefined || value === null
+              ? field.defaultValue ?? ""
+              : String(value),
+          ];
+        }),
       ),
     );
   };
+  const closeEditor = () => {
+    setEditingId(null);
+    setEditingRecord(null);
+    setDraft({});
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const input = Object.fromEntries(
-      fields.map((field) => [field.key, draft[field.key] ?? ""]),
+    const baseInput = Object.fromEntries(
+      resolveFields(editingRecord ?? undefined).map((field) => [
+        field.key,
+        draft[field.key] ?? "",
+      ]),
     );
+    const input = adapter?.toInput
+      ? adapter.toInput(baseInput, editingRecord ?? undefined)
+      : baseInput;
     setPending(true);
     setFeedback(null);
     try {
@@ -610,8 +671,7 @@ function CatalogCrudPage<T extends CatalogRecord>({
       else await create(input);
       if (!(await state.reload()))
         throw new Error("membership catalog refresh failed");
-      setEditingId(null);
-      setDraft({});
+      closeEditor();
       setFeedback({ kind: "success", message: messages.mutationSuccess });
     } catch {
       setFeedback({ kind: "error", message: messages.mutationError });
@@ -624,14 +684,26 @@ function CatalogCrudPage<T extends CatalogRecord>({
     setPending(true);
     setFeedback(null);
     try {
-      const record = disableTarget as unknown as Record<string, unknown>;
-      const input = Object.fromEntries(
-        fields.map((field) => [
+      const target = disableTarget;
+      const record = target as unknown as Record<string, unknown>;
+      const recordDraft =
+        adapter?.toDraft?.(target)
+        ?? Object.fromEntries(
+          resolveFields(target).map((field) => [
+            field.key,
+            String(record[field.key] ?? ""),
+          ]),
+        );
+      const baseInput = Object.fromEntries(
+        resolveFields(target).map((field) => [
           field.key,
-          field.key === "status" ? "disabled" : String(record[field.key] ?? ""),
+          field.key === "status" ? "disabled" : recordDraft[field.key] ?? "",
         ]),
       );
-      await update(disableTarget.id, input);
+      const input = adapter?.toInput
+        ? adapter.toInput(baseInput, target)
+        : baseInput;
+      await update(target.id, input);
       if (!(await state.reload()))
         throw new Error("membership catalog refresh failed");
       setDisableTarget(null);
@@ -653,6 +725,25 @@ function CatalogCrudPage<T extends CatalogRecord>({
         </p>
       ) : null}
       <div className="manager-operations-filter-row">
+        {filter ? (
+          <label>
+            {filter.label}
+            <select
+              disabled={pending}
+              onChange={(event) => {
+                filter.onChange(event.target.value);
+                state.setPage(1);
+              }}
+              value={filter.value}
+            >
+              {filter.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label>
           {messages.status}
           <input
@@ -681,7 +772,7 @@ function CatalogCrudPage<T extends CatalogRecord>({
             <caption className="sr-only">{tableLabel}</caption>
             <thead>
               <tr>
-                {fields.slice(0, 4).map((field) => (
+                {resolveFields(undefined).slice(0, 4).map((field) => (
                   <th key={field.key}>{field.label}</th>
                 ))}
                 {canManage ? <th>Actions</th> : null}
@@ -691,9 +782,10 @@ function CatalogCrudPage<T extends CatalogRecord>({
               {state.result.items.length ? (
                 state.result.items.map((item) => {
                   const record = item as unknown as Record<string, unknown>;
+                  const recordFields = resolveFields(item);
                   return (
                     <tr key={item.id}>
-                      {fields.slice(0, 4).map((field) => (
+                      {recordFields.slice(0, 4).map((field) => (
                         <td key={field.key}>
                           {field.key === "status" ? (
                             <span
@@ -704,6 +796,8 @@ function CatalogCrudPage<T extends CatalogRecord>({
                             >
                               {String(record[field.key] ?? "-")}
                             </span>
+                          ) : adapter?.formatCell ? (
+                            adapter.formatCell(item, field)
                           ) : (
                             String(record[field.key] ?? "-")
                           )}
@@ -748,8 +842,7 @@ function CatalogCrudPage<T extends CatalogRecord>({
         open={canManage && editingId !== null}
         onOpenChange={(open) => {
           if (!open && !pending) {
-            setEditingId(null);
-            setDraft({});
+            closeEditor();
           }
         }}
       >
@@ -765,31 +858,48 @@ function CatalogCrudPage<T extends CatalogRecord>({
               <DrawerDescription>{description}</DrawerDescription>
             </DrawerHeader>
             <DrawerBody className="manager-drawer-fields">
-              {fields.map((field) => (
+              {resolveFields(editingRecord ?? undefined).map((field) => (
                 <label className="manager-drawer-field" key={field.key}>
                   {field.label}
-                  <input
-                    disabled={pending}
-                    onChange={(event) =>
-                      setDraft((value) => ({
-                        ...value,
-                        [field.key]: event.target.value,
-                      }))
-                    }
-                    required
-                    type={field.type ?? "text"}
-                    value={draft[field.key] ?? ""}
-                  />
+                  {field.type === "select" ? (
+                    <select
+                      disabled={pending}
+                      onChange={(event) =>
+                        setDraft((value) => ({
+                          ...value,
+                          [field.key]: event.target.value,
+                        }))
+                      }
+                      value={draft[field.key] ?? ""}
+                    >
+                      {field.options?.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      disabled={pending}
+                      onChange={(event) =>
+                        setDraft((value) => ({
+                          ...value,
+                          [field.key]: event.target.value,
+                        }))
+                      }
+                      required
+                      type={field.type ?? "text"}
+                      value={draft[field.key] ?? ""}
+                    />
+                  )}
+                  {field.hint ? <small>{field.hint}</small> : null}
                 </label>
               ))}
             </DrawerBody>
             <DrawerFooter>
               <button
                 disabled={pending}
-                onClick={() => {
-                  setEditingId(null);
-                  setDraft({});
-                }}
+                onClick={closeEditor}
                 type="button"
               >
                 {messages.cancel}
@@ -891,14 +1001,567 @@ function EntitlementsPage({
   );
 }
 
+const PROGRAM_AUDIENCES: ReadonlyArray<MembershipProgramAudience> = [
+  "angel",
+  "board",
+];
+
+type ProgramDraft = {
+  enabled: boolean;
+  note: string;
+  tierCaps: Record<string, string>;
+  wecomId: string;
+  wecomQrUrl: string;
+};
+
+function programLabel(
+  audience: MembershipProgramAudience,
+  messages: Messages,
+): string {
+  return audience === "angel"
+    ? messages.programs.angel
+    : messages.programs.board;
+}
+
+function ProgramsPage({
+  messages,
+  service,
+}: {
+  messages: Messages;
+  service: SdkworkMembershipBackendService;
+}) {
+  const canManage = hasManagerPermission("commerce.memberships.manage");
+  const [programs, setPrograms] = useState<
+    AdminMembershipProgramItem[] | null
+  >(null);
+  const [error, setError] = useState(false);
+  const [editing, setEditing] = useState<AdminMembershipProgramItem | null>(null);
+  const [draft, setDraft] = useState<ProgramDraft | null>(null);
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    kind: "error" | "success";
+    message: string;
+  } | null>(null);
+  const load = useCallback(async () => {
+    setError(false);
+    const loaded = await Promise.all(
+      PROGRAM_AUDIENCES.map((audience) =>
+        service.getProgram(audience).catch(() => null),
+      ),
+    );
+    const items = loaded.filter(
+      (item): item is AdminMembershipProgramItem => item !== null,
+    );
+    setPrograms(items);
+    if (items.length === 0) {
+      setError(true);
+      return false;
+    }
+    return true;
+  }, [service]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const begin = (program: AdminMembershipProgramItem) => {
+    setEditing(program);
+    setDraft({
+      enabled: program.enabled,
+      note: program.contact.note ?? "",
+      tierCaps: Object.fromEntries(
+        program.tiers.map((tier) => [tier.planId, tier.maxMembers]),
+      ),
+      wecomId: program.contact.wecomId ?? "",
+      wecomQrUrl: program.contact.wecomQrUrl ?? "",
+    });
+  };
+  const close = () => {
+    if (pending) return;
+    setEditing(null);
+    setDraft(null);
+  };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!editing || !draft) return;
+    const mutation: AdminMembershipProgramMutation = {
+      contact: {
+        note: draft.note.trim(),
+        wecomId: draft.wecomId.trim(),
+        wecomQrUrl: draft.wecomQrUrl.trim(),
+      },
+      enabled: draft.enabled,
+      tiers: editing.tiers.map((tier) => ({
+        maxMembers: (draft.tierCaps[tier.planId] ?? tier.maxMembers).trim()
+          || tier.maxMembers,
+        planId: tier.planId,
+      })),
+    };
+    setPending(true);
+    setFeedback(null);
+    try {
+      await service.updateProgram(editing.audience, mutation);
+      if (!(await load()))
+        throw new Error("membership program refresh failed");
+      setEditing(null);
+      setDraft(null);
+      setFeedback({ kind: "success", message: messages.mutationSuccess });
+    } catch {
+      setFeedback({ kind: "error", message: messages.mutationError });
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <section className="manager-operations-page">
+      {feedback ? (
+        <p
+          className={`manager-feedback manager-feedback--${feedback.kind}`}
+          role={feedback.kind === "error" ? "alert" : "status"}
+        >
+          {feedback.message}
+        </p>
+      ) : null}
+      <p className="manager-operations-note">{messages.routes.programs[1]}</p>
+      <PageState
+        error={error}
+        loading={!programs && !error}
+        messages={messages}
+      >
+        <div className="manager-detail-grid">
+          {(programs ?? []).map((program) => (
+            <article key={program.audience}>
+              <h2>{programLabel(program.audience, messages)}</h2>
+              <dl>
+                <div>
+                  <dt>{messages.programs.enabled}</dt>
+                  <dd>
+                    <span
+                      className="manager-status-badge"
+                      data-status={program.enabled ? "active" : "inactive"}
+                    >
+                      {program.enabled
+                        ? messages.programs.enabledOn
+                        : messages.programs.enabledOff}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{messages.programs.wecomId}</dt>
+                  <dd>{program.contact.wecomId || "-"}</dd>
+                </div>
+                <div>
+                  <dt>{messages.programs.wecomQrUrl}</dt>
+                  <dd>{program.contact.wecomQrUrl || "-"}</dd>
+                </div>
+                <div>
+                  <dt>{messages.programs.contactNote}</dt>
+                  <dd>{program.contact.note || "-"}</dd>
+                </div>
+              </dl>
+              <h3 className="manager-detail-section-title">
+                {messages.programs.tiers}
+              </h3>
+              <div
+                aria-label={`${programLabel(program.audience, messages)} ${messages.programs.tiers}`}
+                className="manager-operations-table-wrap"
+                role="region"
+                tabIndex={0}
+              >
+                <table className="manager-operations-table">
+                  <thead>
+                    <tr>
+                      <th>{messages.programs.tierName}</th>
+                      <th>{messages.programs.tierRank}</th>
+                      <th>{messages.programs.tierCap}</th>
+                      <th>{messages.programs.tierJoined}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {program.tiers.length ? (
+                      program.tiers.map((tier) => (
+                        <tr key={tier.planId}>
+                          <td>
+                            <strong>{tier.name}</strong>
+                            <small>{tier.planCode}</small>
+                          </td>
+                          <td>{tier.rank}</td>
+                          <td className="manager-numeric-cell">
+                            {tier.maxMembers === "0"
+                              ? messages.programs.uncapped
+                              : tier.maxMembers}
+                          </td>
+                          <td className="manager-numeric-cell">
+                            {tier.memberCount}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <EmptyRow columns={4} messages={messages} />
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {canManage ? (
+                <div className="manager-operations-actions">
+                  <button onClick={() => begin(program)} type="button">
+                    {messages.programs.editProgram}
+                  </button>
+                </div>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      </PageState>
+      <Drawer
+        open={Boolean(editing && draft)}
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+      >
+        <DrawerContent size="md">
+          <form
+            className="manager-drawer-form"
+            onSubmit={(event) => void submit(event)}
+          >
+            <DrawerHeader>
+              <DrawerTitle>{messages.programs.editProgram}</DrawerTitle>
+              <DrawerDescription>
+                {editing ? programLabel(editing.audience, messages) : ""}
+              </DrawerDescription>
+            </DrawerHeader>
+            <DrawerBody className="manager-drawer-fields">
+              {draft && editing ? (
+                <>
+                  <label className="manager-drawer-field">
+                    {messages.programs.enabled}
+                    <select
+                      disabled={pending}
+                      onChange={(event) =>
+                        setDraft({ ...draft, enabled: event.target.value === "on" })
+                      }
+                      value={draft.enabled ? "on" : "off"}
+                    >
+                      <option value="on">{messages.programs.enabledOn}</option>
+                      <option value="off">{messages.programs.enabledOff}</option>
+                    </select>
+                  </label>
+                  {editing.tiers.map((tier) => (
+                    <label
+                      className="manager-drawer-field"
+                      key={tier.planId}
+                    >
+                      {`${tier.name} · ${messages.programs.tierCap}`}
+                      <input
+                        disabled={pending}
+                        min={0}
+                        onChange={(event) =>
+                          setDraft({
+                            ...draft,
+                            tierCaps: {
+                              ...draft.tierCaps,
+                              [tier.planId]: event.target.value,
+                            },
+                          })
+                        }
+                        required
+                        type="number"
+                        value={draft.tierCaps[tier.planId] ?? tier.maxMembers}
+                      />
+                      <small>{messages.programs.tierCapHint}</small>
+                    </label>
+                  ))}
+                  <label className="manager-drawer-field">
+                    {messages.programs.wecomId}
+                    <input
+                      disabled={pending}
+                      onChange={(event) =>
+                        setDraft({ ...draft, wecomId: event.target.value })
+                      }
+                      value={draft.wecomId}
+                    />
+                  </label>
+                  <label className="manager-drawer-field">
+                    {messages.programs.wecomQrUrl}
+                    <input
+                      disabled={pending}
+                      onChange={(event) =>
+                        setDraft({ ...draft, wecomQrUrl: event.target.value })
+                      }
+                      type="url"
+                      value={draft.wecomQrUrl}
+                    />
+                  </label>
+                  <label className="manager-drawer-field">
+                    {messages.programs.contactNote}
+                    <input
+                      disabled={pending}
+                      onChange={(event) =>
+                        setDraft({ ...draft, note: event.target.value })
+                      }
+                      value={draft.note}
+                    />
+                    <small>{messages.programs.contactHint}</small>
+                  </label>
+                </>
+              ) : null}
+            </DrawerBody>
+            <DrawerFooter>
+              <button disabled={pending} onClick={close} type="button">
+                {messages.cancel}
+              </button>
+              <button disabled={pending} type="submit">
+                {pending ? messages.processing : messages.save}
+              </button>
+            </DrawerFooter>
+          </form>
+        </DrawerContent>
+      </Drawer>
+    </section>
+  );
+}
+
+function isQualificationAudience(audience: string | undefined): boolean {
+  return audience === "angel" || audience === "board";
+}
+
+function formatTermYears(durationDays: string): string {
+  const days = Number(durationDays);
+  if (!Number.isFinite(days) || days <= 0) return durationDays;
+  const years = days / 365;
+  return Number.isInteger(years) ? String(years) : String(Number(years.toFixed(2)));
+}
+
+function toTermDurationDays(years: string, fallback: string | undefined): string {
+  const parsed = Number(years);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback ?? "";
+  return String(Math.round(parsed * 365));
+}
+
+/**
+ * Preserve the stored day count when the operator did not touch the year field,
+ * so re-saving an odd term (for example 100 days) cannot drift by rounding.
+ */
+function resolvePackageTermDays(
+  years: string,
+  record: AdminMembershipPackageItem | undefined,
+  audience: string,
+): string {
+  if (!isQualificationAudience(record?.audience ?? audience)) return years;
+  if (record && years === formatTermYears(record.durationDays)) {
+    return record.durationDays;
+  }
+  return toTermDurationDays(years, record?.durationDays);
+}
+
+function toAudienceFilter(value: string): MembershipAudience | "" {
+  return value === "personal" ||
+    value === "team" ||
+    value === "angel" ||
+    value === "board"
+    ? value
+    : "";
+}
+
+type CatalogStatus = "active" | "inactive" | "disabled";
+
+function toCatalogStatus(value: string): CatalogStatus {
+  return value === "inactive" || value === "disabled" ? value : "active";
+}
+
+type CatalogBillingCycle = NonNullable<
+  AdminMembershipPackageMutation["billingCycle"]
+>;
+
+/** Keep a stored recurrence cycle; an empty or unknown value stays omitted. */
+function toCatalogBillingCycle(
+  value: string,
+): CatalogBillingCycle | undefined {
+  return value === "once" ||
+    value === "day" ||
+    value === "week" ||
+    value === "month" ||
+    value === "quarter" ||
+    value === "year"
+    ? value
+    : undefined;
+}
+
+function toCatalogCategory(
+  value: string,
+  audience: string | undefined,
+): AdminMembershipPackageMutation["category"] {
+  if (value === "token" || value === "community" || value === "investment") {
+    return value;
+  }
+  return isQualificationAudience(audience) ? "investment" : "community";
+}
+
+function toCatalogAudience(value: string): MembershipAudience {
+  return value === "team" || value === "angel" || value === "board"
+    ? value
+    : "personal";
+}
+
+function catalogCategoryField(
+  messages: Messages,
+  defaultValue: string,
+): FieldDefinition {
+  return {
+    key: "category",
+    label: messages.fields.category,
+    type: "select",
+    defaultValue,
+    options: [
+      { value: "token", label: messages.categories.token },
+      { value: "community", label: messages.categories.community },
+      { value: "investment", label: messages.categories.investment },
+    ],
+  };
+}
+
+function catalogAudienceField(
+  messages: Messages,
+  defaultValue: string,
+): FieldDefinition {
+  return {
+    key: "audience",
+    label: messages.audience.label,
+    type: "select",
+    defaultValue,
+    options: [
+      { value: "personal", label: messages.audience.personal },
+      { value: "team", label: messages.audience.team },
+      { value: "angel", label: messages.audience.angel },
+      { value: "board", label: messages.audience.board },
+    ],
+  };
+}
+
+function buildPackageFields(
+  messages: Messages,
+  years: boolean,
+): FieldDefinition[] {
+  return [
+    { key: "code", label: messages.fields.code },
+    { key: "name", label: messages.fields.name },
+    {
+      key: "durationDays",
+      label: years ? messages.fields.termYears : messages.fields.termDays,
+      type: "number",
+      hint: years ? messages.fields.termYearsHint : messages.fields.termDaysHint,
+    },
+    { key: "status", label: messages.fields.status },
+    catalogCategoryField(messages, years ? "investment" : "community"),
+    {
+      key: "discount",
+      label: messages.fields.discount,
+      type: "number",
+      defaultValue: "100",
+      hint: messages.fields.discountHint,
+    },
+    { key: "packageGroupId", label: messages.fields.packageGroup },
+    { key: "planId", label: messages.fields.plan },
+    { key: "priceAmount", label: messages.fields.price, type: "number" },
+    { key: "currencyCode", label: messages.fields.currency },
+  ];
+}
+
+function PackagesPage({
+  messages,
+  service,
+}: {
+  messages: Messages;
+  service: SdkworkMembershipBackendService;
+}) {
+  const [audience, setAudience] = useState<MembershipAudience | "">("");
+  const loader = useCallback(
+    (query: MembershipBackendListQuery) =>
+      service.listPackages({ ...query, audience: audience || undefined }),
+    [audience, service],
+  );
+  const adapter = useMemo<CatalogFieldAdapter<AdminMembershipPackageItem>>(
+    () => ({
+      fieldsFor: (record) =>
+        buildPackageFields(
+          messages,
+          isQualificationAudience(record?.audience ?? audience),
+        ),
+      formatCell: (record, field) => {
+        const recordValue = record as unknown as Record<string, unknown>;
+        const value = String(recordValue[field.key] ?? "");
+        if (field.key !== "durationDays") return value || "-";
+        if (!value) return "-";
+        return isQualificationAudience(record.audience)
+          ? `${formatTermYears(value)}${messages.fields.termYearsUnit}`
+          : `${value}${messages.fields.termDaysUnit}`;
+      },
+      toDraft: (record) => ({
+        category: record.category,
+        code: record.code,
+        currencyCode: record.currencyCode,
+        discount: String(record.discount),
+        durationDays: isQualificationAudience(record.audience)
+          ? formatTermYears(record.durationDays)
+          : record.durationDays,
+        name: record.name,
+        packageGroupId: record.packageGroupId,
+        planId: record.planId,
+        priceAmount: record.priceAmount,
+        status: record.status,
+      }),
+      toInput: (draft, record) => ({
+        ...draft,
+        // The package mutation derives its recurrence cycle from the duration
+        // when the field is omitted, and that default never means "once". A
+        // one-time board package would therefore turn into a recurring
+        // subscription on the next save, so keep the stored cycle verbatim.
+        billingCycle: record?.billingCycle ?? "",
+        durationDays: resolvePackageTermDays(
+          draft.durationDays ?? "",
+          record,
+          audience,
+        ),
+      }),
+    }),
+    [audience, messages],
+  );
+  return (
+    <CatalogCrudPage<AdminMembershipPackageItem>
+      adapter={adapter}
+      description={messages.routes.packages[1]}
+      fields={buildPackageFields(messages, isQualificationAudience(audience))}
+      filter={{
+        label: messages.audience.label,
+        onChange: (value) => setAudience(toAudienceFilter(value)),
+        options: [
+          { value: "", label: messages.audience.all },
+          { value: "personal", label: messages.audience.personal },
+          { value: "team", label: messages.audience.team },
+          { value: "angel", label: messages.audience.angel },
+          { value: "board", label: messages.audience.board },
+        ],
+        value: audience,
+      }}
+      list={loader}
+      create={(input) => service.createPackage(toPackageMutation(input, audience))}
+      update={(id, input) =>
+        service.updatePackage(id, toPackageMutation(input, audience))
+      }
+      messages={messages}
+      tableLabel={messages.routes.packages[0]}
+    />
+  );
+}
+
 function toPlanMutation(
   input: Record<string, string>,
 ): AdminMembershipPlanMutation {
   return {
+    audience: toCatalogAudience(input.audience ?? ""),
+    category: toCatalogCategory(input.category ?? "", input.audience),
     code: input.code ?? "",
     name: input.name ?? "",
     rank: input.rank ?? "",
-    status: input.status ?? "",
+    status: toCatalogStatus(input.status ?? ""),
   };
 }
 
@@ -906,27 +1569,39 @@ function toPackageGroupMutation(
   input: Record<string, string>,
 ): AdminMembershipPackageGroupMutation {
   return {
+    audience: toCatalogAudience(input.audience ?? ""),
     billingCycle: input.billingCycle ?? "",
+    category: toCatalogCategory(input.category ?? "", input.audience),
     code: input.code ?? "",
     durationDays: input.durationDays ?? "",
     name: input.name ?? "",
     sortWeight: input.sortWeight ?? "",
-    status: input.status ?? "",
+    status: toCatalogStatus(input.status ?? ""),
   };
 }
 
 function toPackageMutation(
   input: Record<string, string>,
+  audience: string | undefined,
 ): AdminMembershipPackageMutation {
+  const rawDiscount = (input.discount ?? "").trim();
+  const parsedDiscount = Number(rawDiscount);
+  const billingCycle = toCatalogBillingCycle(input.billingCycle ?? "");
   return {
+    category: toCatalogCategory(input.category ?? "", audience),
     code: input.code ?? "",
     currencyCode: input.currencyCode ?? "",
+    discount:
+      rawDiscount.length > 0 && Number.isFinite(parsedDiscount)
+        ? Math.min(100, Math.max(1, Math.round(parsedDiscount)))
+        : 100,
     durationDays: input.durationDays ?? "",
     name: input.name ?? "",
     packageGroupId: input.packageGroupId ?? "",
     planId: input.planId ?? "",
     priceAmount: input.priceAmount ?? "",
-    status: input.status ?? "",
+    status: toCatalogStatus(input.status ?? ""),
+    ...(billingCycle === undefined ? {} : { billingCycle }),
   };
 }
 
@@ -956,6 +1631,10 @@ export function createSdkworkManagerMembershipAdminContribution(
       id: "membership-catalog",
       label: messages.navigationGroups.catalog,
     },
+    programs: {
+      id: "membership-catalog",
+      label: messages.navigationGroups.catalog,
+    },
     plans: {
       id: "membership-catalog",
       label: messages.navigationGroups.catalog,
@@ -976,29 +1655,23 @@ export function createSdkworkManagerMembershipAdminContribution(
     path: `/admin/memberships/${key === "packageGroups" ? "package-groups" : key}`,
     requiredPermissions: ["commerce.memberships.read"],
   });
-  const planFields = [
-    { key: "code", label: "Code" },
-    { key: "name", label: "Name" },
-    { key: "rank", label: "Rank" },
-    { key: "status", label: "Status" },
+  const planFields: FieldDefinition[] = [
+    { key: "code", label: messages.fields.code },
+    { key: "name", label: messages.fields.name },
+    { key: "rank", label: messages.fields.rank },
+    { key: "status", label: messages.fields.status },
+    catalogCategoryField(messages, "community"),
+    catalogAudienceField(messages, "personal"),
   ];
-  const groupFields = [
-    { key: "code", label: "Code" },
-    { key: "name", label: "Name" },
-    { key: "billingCycle", label: "Billing cycle" },
-    { key: "durationDays", label: "Days" },
-    { key: "sortWeight", label: "Weight" },
-    { key: "status", label: "Status" },
-  ];
-  const packageFields = [
-    { key: "code", label: "Code" },
-    { key: "name", label: "Name" },
-    { key: "packageGroupId", label: "Group" },
-    { key: "planId", label: "Plan" },
-    { key: "priceAmount", label: "Price" },
-    { key: "currencyCode", label: "Currency" },
-    { key: "durationDays", label: "Days" },
-    { key: "status", label: "Status" },
+  const groupFields: FieldDefinition[] = [
+    { key: "code", label: messages.fields.code },
+    { key: "name", label: messages.fields.name },
+    { key: "billingCycle", label: messages.fields.billingCycle },
+    { key: "durationDays", label: messages.fields.termDays },
+    { key: "sortWeight", label: messages.fields.weight },
+    { key: "status", label: messages.fields.status },
+    catalogCategoryField(messages, "community"),
+    catalogAudienceField(messages, "personal"),
   ];
   return {
     access: {
@@ -1066,17 +1739,10 @@ export function createSdkworkManagerMembershipAdminContribution(
         />
       )),
       route("packages", () => (
-        <CatalogCrudPage<AdminMembershipPackageItem>
-          description={messages.routes.packages[1]}
-          fields={packageFields}
-          list={(query) => service.listPackages(query)}
-          create={(input) => service.createPackage(toPackageMutation(input))}
-          update={(id, input) =>
-            service.updatePackage(id, toPackageMutation(input))
-          }
-          messages={messages}
-          tableLabel={messages.routes.packages[0]}
-        />
+        <PackagesPage messages={messages} service={service} />
+      )),
+      route("programs", () => (
+        <ProgramsPage messages={messages} service={service} />
       )),
       route("entitlements", () => (
         <EntitlementsPage messages={messages} service={service} />

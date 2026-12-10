@@ -180,6 +180,7 @@ const ADMIN_ROUTE_ICONS: Readonly<Record<string, LucideIcon>> = {
   "commerce.memberships.packageGroups": Boxes,
   "commerce.memberships.packages": Package,
   "commerce.memberships.plans": Layers3,
+  "commerce.memberships.programs": BadgeCheck,
   "commerce.payment.attempts": Activity,
   "commerce.payment.channels": Route,
   "commerce.payment.integration": Plug,

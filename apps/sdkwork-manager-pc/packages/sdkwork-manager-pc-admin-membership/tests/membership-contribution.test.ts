@@ -17,6 +17,7 @@ describe("membership admin contribution", () => {
       "/admin/memberships/plans",
       "/admin/memberships/package-groups",
       "/admin/memberships/packages",
+      "/admin/memberships/programs",
       "/admin/memberships/entitlements",
     ]);
     expect(contribution.routes[2]?.navigationVisible).toBe(false);
@@ -27,11 +28,22 @@ describe("membership admin contribution", () => {
       "membership-catalog",
       "membership-catalog",
       "membership-catalog",
+      "membership-catalog",
       "entitlements",
     ]);
   });
 
   it("resolves Chinese module copy", () => {
     expect(createSdkworkManagerMembershipAdminContribution("zh-CN").displayName).toBe("会员中心");
+  });
+
+  it("registers the membership programs page in the catalog navigation", () => {
+    const contribution = createSdkworkManagerMembershipAdminContribution("zh-CN");
+    const programs = contribution.routes.find(
+      (route) => route.path === "/admin/memberships/programs",
+    );
+    expect(programs?.id).toBe("commerce.memberships.programs");
+    expect(programs?.label).toBe("会员项目");
+    expect(programs?.navigationGroups?.[0]?.id).toBe("membership-catalog");
   });
 });
