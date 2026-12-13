@@ -9,19 +9,46 @@
     "root": "sdkwork-manager",
     "domain": "platform",
     "capability": "manager",
-    "languages": ["typescript", "rust"],
+    "languages": [
+      "typescript",
+      "rust"
+    ],
     "generated": false,
-    "manifests": ["package.json", "Cargo.toml"]
+    "manifests": [
+      "package.json",
+      "Cargo.toml"
+    ]
   },
   "canonicalSpecs": [
-    { "file": "WEB_FRAMEWORK_SPEC.md", "path": "../sdkwork-specs/WEB_FRAMEWORK_SPEC.md" },
-    { "file": "DATABASE_FRAMEWORK_SPEC.md", "path": "../sdkwork-specs/DATABASE_FRAMEWORK_SPEC.md" },
-    { "file": "API_SPEC.md", "path": "../sdkwork-specs/API_SPEC.md" },
-    { "file": "DRIVE_SPEC.md", "path": "../sdkwork-specs/DRIVE_SPEC.md" }
+    {
+      "file": "WEB_FRAMEWORK_SPEC.md",
+      "path": "../sdkwork-specs/WEB_FRAMEWORK_SPEC.md"
+    },
+    {
+      "file": "DATABASE_FRAMEWORK_SPEC.md",
+      "path": "../sdkwork-specs/DATABASE_FRAMEWORK_SPEC.md"
+    },
+    {
+      "file": "API_SPEC.md",
+      "path": "../sdkwork-specs/API_SPEC.md"
+    },
+    {
+      "file": "DRIVE_SPEC.md",
+      "path": "../sdkwork-specs/DRIVE_SPEC.md"
+    },
+    {
+      "file": "CERTIFICATE_SPEC.md",
+      "path": "../sdkwork-specs/CERTIFICATE_SPEC.md",
+      "purpose": "Certificate inventory, wildcard coverage key, issuance, renewal, and TLS serving rules."
+    }
   ],
   "contracts": {
-    "publicExports": ["."],
-    "runtimeEntrypoints": ["package.json#scripts.verify"],
+    "publicExports": [
+      "."
+    ],
+    "runtimeEntrypoints": [
+      "package.json#scripts.verify"
+    ],
     "routeManifest": "sdks/_route-manifests/app-api/sdkwork-routes-manager-app-api.route-manifest.json",
     "sdkClients": [
       "@sdkwork/manager-app-sdk",
@@ -31,6 +58,8 @@
     "configKeys": []
   },
   "verification": {
-    "commands": ["pnpm verify"]
+    "commands": [
+      "pnpm verify"
+    ]
   }
 }
