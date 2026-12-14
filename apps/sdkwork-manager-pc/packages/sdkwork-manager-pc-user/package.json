@@ -16,8 +16,7 @@
   },
   "dependencies": {
     "@sdkwork/manager-pc-core": "workspace:*",
-    "@sdkwork/user-pc-react": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/user-pc-react": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18.2.0 <20.0.0"

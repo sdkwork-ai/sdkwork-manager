@@ -22,8 +22,7 @@
     "@sdkwork/payment-pc-admin-core": "workspace:*",
     "@sdkwork/payment-pc-admin-devconfig": "workspace:*",
     "@sdkwork/payment-pc-admin-monitor": "workspace:*",
-    "@sdkwork/payment-pc-admin-provider": "workspace:*",
-    "react": "catalog:"
+    "@sdkwork/payment-pc-admin-provider": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18.2.0 <20.0.0"

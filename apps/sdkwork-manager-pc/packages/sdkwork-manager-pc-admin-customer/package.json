@@ -20,7 +20,6 @@
     "@sdkwork/manager-pc-admin-core": "workspace:*",
     "@sdkwork/manager-pc-core": "workspace:*",
     "@sdkwork/membership-service": "workspace:*",
-    "react": "catalog:",
     "react-router-dom": "catalog:"
   },
   "peerDependencies": {

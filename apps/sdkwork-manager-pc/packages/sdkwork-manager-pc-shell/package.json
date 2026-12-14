@@ -16,8 +16,10 @@
     "@sdkwork/i18n-pc-react": "workspace:*",
     "@sdkwork/manager-pc-core": "workspace:*",
     "@sdkwork/ui-pc-react": "workspace:*",
-    "react": "catalog:",
     "react-router-dom": "catalog:",
     "lucide-react": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

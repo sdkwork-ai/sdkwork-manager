@@ -19,8 +19,7 @@
     "@sdkwork/manager-pc-core": "workspace:*",
     "sdkwork-drive-pc-admin-operations": "workspace:*",
     "sdkwork-drive-pc-admin-storage-providers": "workspace:*",
-    "sdkwork-drive-pc-commons": "workspace:*",
-    "react": "catalog:"
+    "sdkwork-drive-pc-commons": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18.2.0 <20.0.0"
