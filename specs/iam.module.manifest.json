@@ -8,17 +8,31 @@
       {
         "code": "manager.entitlements.read",
         "description": "Read the current tenant-application commercial entitlement snapshot.",
-        "source": "openapi"
+        "source": "openapi",
+        "group": "manager.manager_entitlements"
       },
       {
         "code": "manager.entitlements.manage",
         "description": "Replace the current tenant-application commercial entitlement snapshot.",
-        "source": "openapi"
+        "source": "openapi",
+        "group": "manager.manager_entitlements"
       },
       {
         "code": "manager.entitlements.enforce",
         "description": "Evaluate a commercial entitlement for a trusted server-side consumer.",
-        "source": "openapi"
+        "source": "openapi",
+        "group": "manager.manager_entitlements"
+      }
+    ],
+    "groups": [
+      {
+        "code": "manager.manager_entitlements",
+        "name": "Entitlements",
+        "description": "Permission bundle owned by manager for entitlements",
+        "kind": "feature",
+        "status": "active",
+        "since": "1.0.0",
+        "replacementGroup": null
       }
     ]
   },
