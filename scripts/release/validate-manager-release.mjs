@@ -67,6 +67,8 @@ for (const required of [
   "etc/standalone.production.env",
   "etc/agent.app.config.json",
   "etc/topology.spec.json",
+  "database/database.manifest.json",
+  "etc/oem/oem.catalog.json",
   "docs/LAUNCH_READINESS.md",
 ]) {
   assert.ok(entries.includes(required), `release archive is missing ${required}`);

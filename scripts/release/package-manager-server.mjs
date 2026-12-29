@@ -34,12 +34,16 @@ function requirePath(filePath, instruction) {
 
 function copyReleaseInputs(stageRoot, binaryPath) {
   const webRoot = path.join(repoRoot, "apps", "sdkwork-manager-pc", "dist");
-  const productionProfile = path.join(repoRoot, "etc", "deployments", "standalone.production.env");
+  const productionProfile = path.join(repoRoot, "etc", "topology", "standalone.production.env");
   const appManifest = path.join(repoRoot, "agent.app.config.json");
   const topology = path.join(repoRoot, "specs", "topology.spec.json");
+  const databaseRoot = path.join(repoRoot, "database");
+  const oemRoot = path.join(repoRoot, "etc", "oem");
   requirePath(binaryPath, "run cargo build --release -p sdkwork-api-manager-standalone-gateway --bin manager-server");
   requirePath(path.join(webRoot, "index.html"), "run pnpm build");
   requirePath(productionProfile, "restore the standalone production profile");
+  requirePath(path.join(databaseRoot, "database.manifest.json"), "restore the repository database module");
+  requirePath(path.join(oemRoot, "oem.catalog.json"), "restore the repository OEM catalog");
 
   mkdirSync(path.join(stageRoot, "bin"), { recursive: true });
   cpSync(binaryPath, path.join(stageRoot, "bin", "manager-server"));
@@ -47,6 +51,8 @@ function copyReleaseInputs(stageRoot, binaryPath) {
   cpSync(productionProfile, path.join(stageRoot, "etc", "standalone.production.env"));
   cpSync(appManifest, path.join(stageRoot, "etc", "agent.app.config.json"));
   cpSync(topology, path.join(stageRoot, "etc", "topology.spec.json"));
+  cpSync(databaseRoot, path.join(stageRoot, "database"), { recursive: true });
+  cpSync(oemRoot, path.join(stageRoot, "etc", "oem"), { recursive: true });
   cpSync(
     path.join(repoRoot, "docs", "runbooks", "LAUNCH_READINESS.md"),
     path.join(stageRoot, "docs", "LAUNCH_READINESS.md"),
