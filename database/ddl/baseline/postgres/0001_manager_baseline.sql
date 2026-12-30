@@ -53,7 +53,7 @@ CREATE INDEX IF NOT EXISTS idx_platform_manager_entitlement_grant_active
   ON platform_manager_entitlement_grant (tenant_id, app_id, entitlement_key)
   WHERE revoked_at IS NULL;
 
--- folded migration: migrations/postgres/0002_manager_commercial_entitlements.up.sql
+-- baseline legacy block: migrations/postgres/0002_manager_commercial_entitlements.up.sql
 -- sdkwork:migration
 -- id: 0002_manager_commercial_entitlements
 -- engine: postgres
