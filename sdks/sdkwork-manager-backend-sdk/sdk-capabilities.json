@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:3eb61ad203c478019518a272c382152204fce6fe5c36a686a8926902d52e26d6",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-manager-backend-sdk",
+  "sdkName": "sdkwork-manager-backend-sdk",
+  "title": "Manager Backend Sdk",
+  "sdkOwner": "sdkwork-manager",
+  "apiAuthority": "sdkwork-manager-backend-api",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": null,
+  "packageName": "@sdkwork/manager-backend-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/manager-backend-sdk",
+      "transportPackageName": "sdkwork-manager-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-manager-backend-sdk-typescript",
+      "generatedOutput": "sdkwork-manager-backend-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-manager-backend-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/manager-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-manager-backend-sdk",
+      "transportPackageName": "sdkwork-manager-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-manager-backend-sdk-rust",
+      "generatedOutput": "sdkwork-manager-backend-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-manager-backend-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-manager-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "manager.commercialEntitlements",
+      "tag": "manager",
+      "operations": [
+        {
+          "operationId": "commercialEntitlements.verify",
+          "callPath": "manager.commercialEntitlements.verify",
+          "action": "verify",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/manager/commercial_entitlements/verify",
+          "auth": "dual-token",
+          "summary": "Evaluate one tenant application commercial entitlement"
+        }
+      ]
+    },
+    {
+      "name": "manager.commercialEntitlements.current",
+      "tag": "manager",
+      "operations": [
+        {
+          "operationId": "commercialEntitlements.current.retrieve",
+          "callPath": "manager.commercialEntitlements.current.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/manager/commercial_entitlements/current",
+          "auth": "dual-token",
+          "summary": "Retrieve the current tenant application commercial entitlement snapshot"
+        },
+        {
+          "operationId": "commercialEntitlements.current.update",
+          "callPath": "manager.commercialEntitlements.current.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/manager/commercial_entitlements/current",
+          "auth": "dual-token",
+          "summary": "Replace the current tenant application commercial entitlement snapshot"
+        }
+      ]
+    },
+    {
+      "name": "manager.preferences.admin",
+      "tag": "manager",
+      "operations": [
+        {
+          "operationId": "preferences.admin.list",
+          "callPath": "manager.preferences.admin.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/manager/preferences",
+          "auth": "dual-token",
+          "summary": "List manager preferences for tenant administration"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/manager-backend-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-manager-backend-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-manager-backend-sdk-rust/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node tools/manager_sdk_generate.mjs --check",
+      "cargo check --manifest-path sdks/sdkwork-manager-backend-sdk/sdkwork-manager-backend-sdk-rust/generated/server-openapi/Cargo.toml"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:fb7e7c46fcf443b57b0e78af93082632ea890dcc8943425cb7bd2daf9a6e590d",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-manager-app-sdk",
+  "sdkName": "sdkwork-manager-app-sdk",
+  "title": "Manager App Sdk",
+  "sdkOwner": "sdkwork-manager",
+  "apiAuthority": "sdkwork-manager-app-api",
+  "apiPrefix": "/app/v3/api",
+  "surface": "app-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": null,
+  "packageName": "@sdkwork/manager-app-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/manager-app-sdk",
+      "transportPackageName": "sdkwork-manager-app-sdk-generated-typescript",
+      "workspace": "sdkwork-manager-app-sdk-typescript",
+      "generatedOutput": "sdkwork-manager-app-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-manager-app-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/manager-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "manager.preferences",
+      "tag": "manager",
+      "operations": [
+        {
+          "operationId": "preferences.retrieve",
+          "callPath": "manager.preferences.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/manager/preferences",
+          "auth": "dual-token",
+          "summary": "Retrieve current user manager preferences"
+        },
+        {
+          "operationId": "preferences.update",
+          "callPath": "manager.preferences.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/manager/preferences",
+          "auth": "dual-token",
+          "summary": "Update current user manager preferences"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/manager-app-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-manager-app-sdk-typescript/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": []
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}
