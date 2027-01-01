@@ -11,7 +11,7 @@
     "appType": "APP_REACT",
     "versionSource": "package.json",
     "identifiers": {
-      "desktopAppId": "com.sdkwork.manager.pc.desktop",
+      "desktopAppId": "com.sdkwork.manager.pc",
       "containerImage": "registry.sdkwork.com/apps/sdkwork-manager-pc"
     }
   },
